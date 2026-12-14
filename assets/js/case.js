@@ -67,6 +67,39 @@
     $$('.px').forEach(p => pio.observe(p));
   }
 
+  /* lightning at the hero's eyes: its own small layer, bent a little by slow noise, only while it is on screen */
+  const zaps = $$('.zap');
+  if (zaps.length && !reduce && 'IntersectionObserver' in window) {
+    const NS = 'http://www.w3.org/2000/svg', mk = (t, at) => { const e = d.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    const svg = mk('svg', { width: 0, height: 0, 'aria-hidden': 'true' });
+    svg.style.cssText = 'position:absolute;width:0;height:0';
+    d.body.appendChild(svg);
+    const items = zaps.map((el, i) => {
+      const f = mk('filter', { id: 'zapf' + i, x: '-12%', y: '-80%', width: '124%', height: '260%', 'color-interpolation-filters': 'sRGB' });
+      const t = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: i + 1, result: 'n' });
+      const m = mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', xChannelSelector: 'R', yChannelSelector: 'G' });
+      f.appendChild(t); f.appendChild(m); svg.appendChild(f);
+      el.style.filter = 'url(#zapf' + i + ')';
+      return { el, t, m };
+    });
+    const size = () => items.forEach(o => {
+      const w = o.el.offsetWidth || 300;
+      o.t.setAttribute('baseFrequency', (4.5 / w).toFixed(4) + ' ' + (10 / w).toFixed(4));
+      o.m.setAttribute('scale', (w * .055).toFixed(1));
+    });
+    const live = new Set();
+    let timer = 0, n = 0;
+    const tick = () => { n++; items.forEach(o => { if (live.has(o.el)) o.t.setAttribute('seed', (n * 7 + 3) % 89 + 1); }); };
+    const zio = new IntersectionObserver(es => {
+      es.forEach(e => { e.isIntersecting ? live.add(e.target) : live.delete(e.target); });
+      size();
+      if (live.size && !timer) timer = setInterval(tick, 150);
+      else if (!live.size && timer) { clearInterval(timer); timer = 0; }
+    });
+    zaps.forEach(z => zio.observe(z));
+    addEventListener('resize', size, { passive: true });
+  }
+
   /* progress line and the small top bar */
   const bar = $('#bar'), prog = $('.prog i'), cover = $('#cover');
   const onScroll = () => {
