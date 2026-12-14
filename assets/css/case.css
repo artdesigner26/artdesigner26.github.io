@@ -41,17 +41,12 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 .js .onum.rv{translate:calc(60*var(--u,1px)) 0;transition-duration:1.2s,1.4s,1.4s}
 .js .rv.in{opacity:1;translate:0 0;scale:1}
 .px{will-change:transform;transform:translate3d(0,var(--py,0px),0)}
-/* two tiny extra layers: the lightning at the hero's eyes and the open frame of the winking eye. Without motion the art stays as drawn. */
+/* one tiny extra layer: the lightning at the hero's eyes sways and breathes slowly. Without motion the art stays as drawn. */
 .px{position:relative}
-.zap,.wink{position:absolute;display:none;pointer-events:none}
-.js .zap{display:block;mix-blend-mode:screen;transform-origin:50% 55%;animation:zapf 3.6s linear infinite}
-.js .wink{display:block;animation:wink 6.5s linear 2.2s infinite}
-@keyframes zapf{0%{opacity:.42;transform:scaleX(1)}9%{opacity:.82}14%{opacity:.52}23%{opacity:.78;transform:scaleX(1.03)}31%{opacity:.36}37%{opacity:.85}49%{opacity:.58;transform:scaleX(.99)}57%{opacity:.82}63%{opacity:.45}72%{opacity:.78;transform:scaleX(1.04)}81%{opacity:.55}90%{opacity:.85}100%{opacity:.42;transform:scaleX(1)}}
-@keyframes wink{0%,86%{clip-path:inset(0 0 0 0)}88.2%,93%{clip-path:inset(100% 0 0 0)}96%,100%{clip-path:inset(0 0 0 0)}}
-@keyframes fl{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 calc(-12*var(--u,1px));rotate:.6deg}}
-.deco.in img{animation:fl 7.5s ease-in-out infinite}
-.deco.in:nth-of-type(2n) img{animation-duration:9s;animation-delay:-3.2s}
-.deco.in:nth-of-type(3n) img{animation-duration:6.4s;animation-delay:-1.6s}
+.zap{position:absolute;display:none;pointer-events:none}
+.js .zap{display:block;mix-blend-mode:screen;transform-origin:50% 55%;animation:zapo 3.4s ease-in-out infinite alternate,zaps 5.3s ease-in-out infinite alternate}
+@keyframes zapo{from{opacity:.5}to{opacity:.82}}
+@keyframes zaps{from{transform:scaleX(1)}to{transform:scaleX(1.03)}}
 @keyframes pulse{0%{transform:scale(.66);opacity:1}75%,100%{transform:scale(1.32);opacity:0}}
 .pin-r.in{animation:pulse 2.6s ease-out 1s infinite}
 .pin-d,.co-d,.pin-n{transition:scale .25s cubic-bezier(.3,1.6,.5,1),filter .25s}
@@ -237,7 +232,7 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 @media (prefers-reduced-motion:reduce){
   .js .rv{opacity:1!important;translate:none!important;scale:none!important;transition:none!important}
   .deco.in img,.pin-r.in{animation:none!important}
-  .js .zap,.js .wink{display:none!important}
+  .js .zap{display:none!important}
   .px{transform:none!important}
   html{scroll-behavior:auto}
 }
