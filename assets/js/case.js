@@ -67,7 +67,8 @@
     $$('.px').forEach(p => pio.observe(p));
   }
 
-  /* lightning at the hero's eyes: its own small layer, bent a little by slow noise, only while it is on screen */
+  /* lightning at the hero's eyes: its own small layer that sways slowly. Two noise fields are cross-faded,
+     so the shape flows from one bend to the next without jumps. Runs only while it is on screen. */
   const zaps = $$('.zap');
   if (zaps.length && !reduce && 'IntersectionObserver' in window) {
     const NS = 'http://www.w3.org/2000/svg', mk = (t, at) => { const e = d.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
@@ -76,25 +77,41 @@
     d.body.appendChild(svg);
     const items = zaps.map((el, i) => {
       const f = mk('filter', { id: 'zapf' + i, x: '-12%', y: '-80%', width: '124%', height: '260%', 'color-interpolation-filters': 'sRGB' });
-      const t = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: i + 1, result: 'n' });
+      const a = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: 3 + i * 11, result: 'a' });
+      const b = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: 7 + i * 11, result: 'b' });
+      const mix = mk('feComposite', { in: 'a', in2: 'b', operator: 'arithmetic', k1: 0, k2: 1, k3: 0, k4: 0, result: 'm' });
+      const flat = mk('feColorMatrix', { in: 'm', type: 'matrix', values: '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1', result: 'n' });
       const m = mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', xChannelSelector: 'R', yChannelSelector: 'G' });
-      f.appendChild(t); f.appendChild(m); svg.appendChild(f);
+      [a, b, mix, flat, m].forEach(x => f.appendChild(x));
+      svg.appendChild(f);
       el.style.filter = 'url(#zapf' + i + ')';
-      return { el, t, m };
+      return { el, a, b, mix, m, s: 20 + i * 11 };
     });
     const size = () => items.forEach(o => {
-      const w = o.el.offsetWidth || 300;
-      o.t.setAttribute('baseFrequency', (4.5 / w).toFixed(4) + ' ' + (10 / w).toFixed(4));
-      o.m.setAttribute('scale', (w * .055).toFixed(1));
+      const w = o.el.offsetWidth || 300, bf = (4 / w).toFixed(4) + ' ' + (9 / w).toFixed(4);
+      o.a.setAttribute('baseFrequency', bf); o.b.setAttribute('baseFrequency', bf);
+      o.m.setAttribute('scale', (w * .05).toFixed(1));
     });
-    const live = new Set();
-    let timer = 0, n = 0;
-    const tick = () => { n++; items.forEach(o => { if (live.has(o.el)) o.t.setAttribute('seed', (n * 7 + 3) % 89 + 1); }); };
+    const live = new Set(), PERIOD = 1900; /* ms from one bend to the next */
+    let raf = 0, t = 0, dir = 1, last = 0;
+    const step = ts => {
+      raf = 0;
+      if (!live.size) { last = 0; return; }
+      const dt = last ? Math.min(90, ts - last) : 0;
+      if (!last || dt >= 30) { /* about 30 frames a second is enough */
+        last = ts;
+        t += dir * dt / PERIOD;
+        if (t >= 1) { t = 1; dir = -1; items.forEach(o => o.a.setAttribute('seed', o.s += 2)); } /* the faded-out field gets its next shape */
+        else if (t <= 0) { t = 0; dir = 1; items.forEach(o => o.b.setAttribute('seed', o.s += 2)); }
+        const w = t * t * (3 - 2 * t);
+        items.forEach(o => { o.mix.setAttribute('k2', (1 - w).toFixed(3)); o.mix.setAttribute('k3', w.toFixed(3)); });
+      }
+      raf = requestAnimationFrame(step);
+    };
     const zio = new IntersectionObserver(es => {
       es.forEach(e => { e.isIntersecting ? live.add(e.target) : live.delete(e.target); });
       size();
-      if (live.size && !timer) timer = setInterval(tick, 150);
-      else if (!live.size && timer) { clearInterval(timer); timer = 0; }
+      if (live.size && !raf) raf = requestAnimationFrame(step);
     });
     zaps.forEach(z => zio.observe(z));
     addEventListener('resize', size, { passive: true });
