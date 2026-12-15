@@ -1,4 +1,5 @@
-/* Home page: wordmark fit, reveals, grid / index switch, hover preview, work viewer, local time. No libraries. */
+/* Home page: reveals, grid / index switch, hover preview, work viewer, local time. No libraries.
+   (The big lines are sized in CSS since the third take: he asked for a smaller mark, so nothing is fitted to the width.) */
 (function () {
   'use strict';
   var d = document, root = d.documentElement;
@@ -8,34 +9,7 @@
   function $(s, p) { return (p || d).querySelector(s); }
   function $$(s, p) { return Array.prototype.slice.call((p || d).querySelectorAll(s)); }
 
-  /* ---------- 1. the big lines always span the column ---------- */
-  var PULL = 0.035; // .wm and .cta-a are pulled left by this share of the font size (optical edge)
-  function fitOne(el, name) {
-    if (!el) return;
-    var inner = $('.wm-i', el), host = el.parentNode;
-    if (!inner) return;
-    var keep = el.style.fontSize;
-    el.style.fontSize = '100px';
-    var w = inner.getBoundingClientRect().width;
-    el.style.fontSize = keep;
-    if (!w) return;
-    var cs = getComputedStyle(host);
-    var avail = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    var fs = avail / (w / 100 - PULL);
-    if (fs > 0 && isFinite(fs)) root.style.setProperty(name, (Math.floor(fs * 50) / 50) + 'px');
-  }
-  function fit() { fitOne($('.wm'), '--wm'); fitOne($('.cta-a'), '--wm2'); }
-  var raf = 0;
-  function fitSoon() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; fit(); }); }
-  fit();
-  window.addEventListener('resize', fitSoon);
-  window.addEventListener('load', fit);
-  if (d.fonts) {
-    if (d.fonts.ready) d.fonts.ready.then(fit);
-    if (d.fonts.addEventListener) d.fonts.addEventListener('loadingdone', fit);
-  }
-
-  /* ---------- 2. reveals ---------- */
+  /* ---------- 1. reveals ---------- */
   var io = null;
   function watch(list) {
     if (!('IntersectionObserver' in window) || reduce) { list.forEach(function (e) { e.classList.add('in'); }); return; }
