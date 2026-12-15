@@ -95,14 +95,27 @@ html:not(.js) .top-view{visibility:hidden}
   .t13{grid-column:1/span 3}  .t14{grid-column:5/span 2}  .t15{grid-column:8/span 3}
   .t16{grid-column:1/span 2}  .t17{grid-column:4/span 3}  .t18{grid-column:7/span 3}  .t19{grid-column:10/span 3}
 }
-/* tablets: three even columns */
-@media (min-width:700px) and (max-width:999.98px){
-  .grid{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:clamp(44px,6vw,64px)}
+/* small laptops: the same rows, but every square takes three columns, so no caption runs short of room */
+@media (min-width:1000px) and (max-width:1179.98px){
+  .t3{grid-column:10/span 3}  .t5{grid-column:6/span 3}  .t12{grid-column:10/span 3}  .t14{grid-column:5/span 3}  .t16{grid-column:1/span 3}
+}
+/* tablets and wide phones: rows of three; every third row holds two squares set half a step in, so no square is left alone */
+@media (min-width:600px) and (max-width:999.98px){
+  .grid{grid-template-columns:repeat(6,minmax(0,1fr));column-gap:clamp(14px,2.4vw,24px);row-gap:clamp(44px,6vw,64px)}
+  .tile{grid-column:span 2}
+  .t7,.t15{grid-column:2/span 2}
+  .t8,.t16{grid-column:4/span 2}
 }
 /* phones: the lead case across, then pairs */
-@media (max-width:699.98px){
+@media (max-width:599.98px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:34px}
   .tile:first-child{grid-column:1/-1}
+}
+/* narrow phones: the number steps aside, the name and the type get the whole width of the square */
+@media (max-width:479.98px){
+  .tile-cap{grid-template-columns:minmax(0,1fr) auto}
+  .tile-n{display:none}
+  .tile-type{grid-column:1/-1}
 }
 
 /* ---------- the index (list view) ---------- */
@@ -205,7 +218,9 @@ html.lock,html.lock body{overflow:hidden}
   .info-h{grid-column:1/-1}
   .info-lead{grid-column:1/-1}
   .info{row-gap:clamp(40px,7vw,72px)}
-  .info-col,.info-col:nth-of-type(1),.info-col:nth-of-type(2),.info-col:nth-of-type(3){grid-column:span 4}
+  .info-col:nth-of-type(1){grid-column:1/span 5}
+  .info-col:nth-of-type(2){grid-column:7/span 3}
+  .info-col:nth-of-type(3){grid-column:10/span 3}
   .bar-st{justify-content:center}
 }
 @media (max-width:699.98px){
