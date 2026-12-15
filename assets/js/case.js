@@ -31,17 +31,20 @@
         el.dataset.dl = c.contains('char') ? .1 : c.contains('shot') ? (.28 + (i++) * .14) : c.contains('deco') ? (.5 + (i++) * .09) : (.12 + Math.min(.5, el.getBoundingClientRect().top / innerHeight * .5));
       });
     }
-    const io = new IntersectionObserver(es => es.forEach(e => {
+    const seen = (es, ob) => es.forEach(e => {
       if (!e.isIntersecting) return;
-      const el = e.target; io.unobserve(el);
+      const el = e.target; ob.unobserve(el);
       let dl = el.dataset.dl ? +el.dataset.dl : Math.max(0, Math.min(.3, e.boundingClientRect.left / innerWidth * .3));
       if (el.dataset.k && /pin-/.test(el.className)) dl = .3 + (+el.dataset.k) * .12;
       el.style.transitionDelay = dl + 's';
       el.classList.add('in');
       if (el.dataset.count) count(el, dl);
       setTimeout(() => { el.style.transitionDelay = ''; }, (dl + 1.3) * 1000);
-    }), { rootMargin: '0px 0px -6% 0px', threshold: .01 });
-    all.forEach(e => io.observe(e));
+    });
+    const io = new IntersectionObserver(seen, { rootMargin: '0px 0px -6% 0px', threshold: .01 });
+    /* a screen that a character stands on appears before its top edge scrolls into view: the character is never seen without it */
+    const early = new IntersectionObserver(seen, { rootMargin: '0px 0px 40% 0px', threshold: 0 });
+    all.forEach(e => (e.classList.contains('pre') ? early : io).observe(e));
   };
   const fontsReady = d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve();
   Promise.race([fontsReady, new Promise(r => setTimeout(r, 1400))]).then(start);
@@ -55,7 +58,12 @@
     active.forEach(p => {
       const host = p.parentNode, r = host.getBoundingClientRect();
       const c = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
-      p.style.setProperty('--py', (c * (host.classList.contains('char') ? -46 : -26) * k).toFixed(1) + 'px');
+      const amp = +p.dataset.pd || (host.classList.contains('char') ? 46 : 26);
+      p.__c = c; /* the hair layer reads it: its free end drifts a little more than the body */
+      let v = -c * amp * k;
+      const edge = p.dataset.pe; /* a picture cut by the edge of its section moves only towards that edge */
+      if ((edge === 'b' && v < 0) || (edge === 't' && v > 0)) v = 0;
+      p.style.setProperty('--py', v.toFixed(1) + 'px');
     });
   };
   const kick = () => { if (!queued && active.size) { queued = true; requestAnimationFrame(frame); } };
@@ -67,54 +75,91 @@
     $$('.px').forEach(p => pio.observe(p));
   }
 
-  /* lightning at the hero's eyes: its own small layer that sways slowly. Two noise fields are cross-faded,
-     so the shape flows from one bend to the next without jumps. Runs only while it is on screen. */
-  const zaps = $$('.zap');
-  if (zaps.length && !reduce && 'IntersectionObserver' in window) {
-    const NS = 'http://www.w3.org/2000/svg', mk = (t, at) => { const e = d.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
-    const svg = mk('svg', { width: 0, height: 0, 'aria-hidden': 'true' });
-    svg.style.cssText = 'position:absolute;width:0;height:0';
-    d.body.appendChild(svg);
-    const items = zaps.map((el, i) => {
-      const f = mk('filter', { id: 'zapf' + i, x: '-12%', y: '-80%', width: '124%', height: '260%', 'color-interpolation-filters': 'sRGB' });
-      const a = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: 3 + i * 11, result: 'a' });
-      const b = mk('feTurbulence', { type: 'fractalNoise', numOctaves: 2, seed: 7 + i * 11, result: 'b' });
-      const mix = mk('feComposite', { in: 'a', in2: 'b', operator: 'arithmetic', k1: 0, k2: 1, k3: 0, k4: 0, result: 'm' });
-      const flat = mk('feColorMatrix', { in: 'm', type: 'matrix', values: '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1', result: 'n' });
-      const m = mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', xChannelSelector: 'R', yChannelSelector: 'G' });
-      [a, b, mix, flat, m].forEach(x => f.appendChild(x));
-      svg.appendChild(f);
-      el.style.filter = 'url(#zapf' + i + ')';
-      return { el, a, b, mix, m, s: 20 + i * 11 };
+  /* Moving layers: the free ends of the lightning at the hero's eyes and the hair of the two girls. Each is its own
+     picture lying exactly where it was drawn. Here it is redrawn on a canvas in thin columns, and every column is
+     shifted a little up or down by slow waves that travel away from the pinned end, where nothing moves at all.
+     Only layers on screen are drawn. Without this script the layers lie still and the art is as drawn. */
+  const wvs = $$('.wv');
+  if (wvs.length && !reduce && 'IntersectionObserver' in window) {
+    const items = new Map(), live = new Set();
+    let raf = 0, last = 0;
+    wvs.forEach((el, i) => {
+      let p = null;
+      try { p = JSON.parse(el.dataset.w); } catch (e) { /* no data: the layer stays still */ }
+      const img = $('img', el);
+      if (!p || !img) return;
+      const cv = d.createElement('canvas');
+      const ctx = cv.getContext && cv.getContext('2d');
+      if (!ctx) return;
+      cv.setAttribute('aria-hidden', 'true');
+      el.appendChild(cv);
+      const o = { el, img, cv, ctx, p, W: 0, H: 0, ph: i * 1.7, px: el.closest('.px'), tot: p.w.reduce((n, w) => n + w[2], 0) };
+      items.set(el, o);
+      img.addEventListener('load', () => { o.W = 0; });
     });
-    const size = () => items.forEach(o => {
-      const w = o.el.offsetWidth || 300, bf = (4 / w).toFixed(4) + ' ' + (9 / w).toFixed(4);
-      o.a.setAttribute('baseFrequency', bf); o.b.setAttribute('baseFrequency', bf);
-      o.m.setAttribute('scale', (w * .05).toFixed(1));
-    });
-    const live = new Set(), PERIOD = 1900; /* ms from one bend to the next */
-    let raf = 0, t = 0, dir = 1, last = 0;
+    const fit = o => { /* a copy of the layer at the size it has on screen, and each column's share of the wave */
+      const r = o.el.getBoundingClientRect();
+      if (r.width < 2 || !o.img.complete || !o.img.naturalWidth) return false;
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr), p = o.p;
+      const pad = Math.ceil((p.amp * o.tot + (p.par || 0)) * W) + 2, S = dpr >= 1.5 ? 2 : 1;
+      o.W = W; o.H = H; o.pad = pad; o.S = S;
+      o.cv.width = W; o.cv.height = H + 2 * pad;
+      o.cv.style.top = (-pad / H * 100) + '%'; o.cv.style.height = ((H + 2 * pad) / H * 100) + '%';
+      const buf = o.buf || (o.buf = d.createElement('canvas'));
+      buf.width = W; buf.height = H;
+      const bx = buf.getContext('2d');
+      bx.imageSmoothingQuality = 'high';
+      bx.drawImage(o.img, 0, 0, W, H);
+      const n = Math.ceil(W / S), A = new Float32Array(n), D = new Float32Array(n), e = p.e || 1;
+      for (let i = 0; i < n; i++) {
+        const u = (i * S + S / 2) / W;
+        let t = 0, dist = 0;
+        if (u < p.pl) { dist = p.pl - u; t = dist / p.pl; } else if (u > p.pr) { dist = u - p.pr; t = dist / (1 - p.pr); }
+        t = Math.pow(Math.min(1, t), e);
+        A[i] = t * t * (3 - 2 * t); D[i] = dist;
+      }
+      o.A = A; o.D = D;
+      return true;
+    };
+    const draw = (o, t) => {
+      const ctx = o.ctx, W = o.W, H = o.H, pad = o.pad, S = o.S, A = o.A, D = o.D, buf = o.buf, w = o.p.w, n = A.length;
+      const amp = o.p.amp * W, drift = o.p.par ? -o.p.par * W * ((o.px && o.px.__c) || 0) : 0;
+      ctx.clearRect(0, 0, W, H + 2 * pad);
+      let i = 0;
+      while (i < n) {
+        if (A[i] === 0) { /* the still part in one piece */
+          let j = i;
+          while (j < n && A[j] === 0) j++;
+          ctx.drawImage(buf, i * S, 0, (j - i) * S, H, i * S, pad, (j - i) * S, H);
+          i = j;
+          continue;
+        }
+        let dy = 0;
+        for (let k = 0; k < w.length; k++) dy += w[k][2] * Math.sin(6.28318 * (D[i] / w[k][0] - t / w[k][1]) + w[k][3]);
+        ctx.drawImage(buf, i * S, 0, S, H, i * S, pad + (dy * amp + drift) * A[i], S, H);
+        i++;
+      }
+      if (!o.on) { o.on = 1; o.el.classList.add('on'); } /* from now on the canvas shows the layer, the picture under it is hidden */
+    };
     const step = ts => {
       raf = 0;
-      if (!live.size) { last = 0; return; }
-      const dt = last ? Math.min(90, ts - last) : 0;
-      if (!last || dt >= 30) { /* about 30 frames a second is enough */
+      if (!live.size) return;
+      if (ts - last >= 15) { /* at most about 60 frames a second */
         last = ts;
-        t += dir * dt / PERIOD;
-        if (t >= 1) { t = 1; dir = -1; items.forEach(o => o.a.setAttribute('seed', o.s += 2)); } /* the faded-out field gets its next shape */
-        else if (t <= 0) { t = 0; dir = 1; items.forEach(o => o.b.setAttribute('seed', o.s += 2)); }
-        const w = t * t * (3 - 2 * t);
-        items.forEach(o => { o.mix.setAttribute('k2', (1 - w).toFixed(3)); o.mix.setAttribute('k3', w.toFixed(3)); });
+        live.forEach(o => { if (o.W || fit(o)) draw(o, ts / 1000 + o.ph); });
       }
       raf = requestAnimationFrame(step);
     };
-    const zio = new IntersectionObserver(es => {
-      es.forEach(e => { e.isIntersecting ? live.add(e.target) : live.delete(e.target); });
-      size();
+    const wio = new IntersectionObserver(es => {
+      es.forEach(e => { const o = items.get(e.target); if (o) { e.isIntersecting ? live.add(o) : live.delete(o); } });
       if (live.size && !raf) raf = requestAnimationFrame(step);
-    });
-    zaps.forEach(z => zio.observe(z));
-    addEventListener('resize', size, { passive: true });
+    }, { rootMargin: '8% 0px 8% 0px' });
+    items.forEach(o => wio.observe(o.el));
+    if ('ResizeObserver' in window) {
+      const ro = new ResizeObserver(es => es.forEach(e => { const o = items.get(e.target); if (o) o.W = 0; }));
+      items.forEach(o => ro.observe(o.el));
+    } else addEventListener('resize', () => items.forEach(o => { o.W = 0; }), { passive: true });
+    window.__wv = { items, live, fit, draw }; /* for checks */
   }
 
   /* progress line and the small top bar */
