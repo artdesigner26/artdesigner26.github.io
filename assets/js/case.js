@@ -75,78 +75,195 @@
     $$('.px').forEach(p => pio.observe(p));
   }
 
-  /* Moving layers: the free ends of the lightning at the hero's eyes and the hair of the two girls. Each is its own
-     picture lying exactly where it was drawn. Here it is redrawn on a canvas in thin columns, and every column is
-     shifted a little up or down by slow waves that travel away from the pinned end, where nothing moves at all.
-     Only layers on screen are drawn. Without this script the layers lie still and the art is as drawn. */
+  /* Moving layers. The free ends of the lightning at the hero's eyes and the free hair of the two girls are their own
+     pictures lying exactly where they were drawn; here they are redrawn on a canvas.
+       lightning: it strikes. Every strike bends the drawn line into a new jagged shape, flashes up and dies away;
+                  strikes come in short bursts with rests between them, some throw a small fork. The glow at the eyes
+                  follows the flashes.
+       hair:      it swings softly around the head, more towards the ends and a little later there, with slow gusts;
+                  on scrolling it lags behind for a moment and swings back. No ripples.
+     Only layers on screen are drawn. Without this script, or with reduced motion, the layers lie still as drawn. */
   const wvs = $$('.wv');
   if (wvs.length && !reduce && 'IntersectionObserver' in window) {
-    const items = new Map(), live = new Set();
-    let raf = 0, last = 0;
+    const items = new Map(), live = new Set(), TAU = 6.28318;
+    let raf = 0, lastT = 0, sv = 0, sy = 0; /* sv: scroll speed in px per ms, smoothed */
+    const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     wvs.forEach((el, i) => {
       let p = null;
       try { p = JSON.parse(el.dataset.w); } catch (e) { /* no data: the layer stays still */ }
       const img = $('img', el);
       if (!p || !img) return;
-      const cv = d.createElement('canvas');
-      const ctx = cv.getContext && cv.getContext('2d');
+      const cv = d.createElement('canvas'), ctx = cv.getContext && cv.getContext('2d');
       if (!ctx) return;
       cv.setAttribute('aria-hidden', 'true');
       el.appendChild(cv);
-      const o = { el, img, cv, ctx, p, W: 0, H: 0, ph: i * 1.7, px: el.closest('.px'), tot: p.w.reduce((n, w) => n + w[2], 0) };
+      const o = { el, img, cv, ctx, p, W: 0, i, ph: i * 1.7, clock: -1, zg: p.k === 'bolt' ? $('.zg', el.parentNode) : null };
       items.set(el, o);
       img.addEventListener('load', () => { o.W = 0; });
     });
-    const fit = o => { /* a copy of the layer at the size it has on screen, and each column's share of the wave */
+
+    /* ---- lightning ---- */
+    const boltFit = o => {
+      o.S = o.dpr >= 1.5 ? 2 : 1;
+      o.pool = [0, 1, 2, 3, 4].map(k => { const c = (o.pool && o.pool[k]) || d.createElement('canvas'); c.width = o.CW; c.height = o.CH; return c; });
+      o.rnd = rng(4099 + o.i * 977);
+      o.st = []; o.clock = -1; o.shim = 0;
+    };
+    const core = (o, u) => { /* height of the drawn core at u (0..1 across the layer), from the points given in the page */
+      const cl = o.p.cl;
+      let a = cl[0], b = cl[cl.length - 1];
+      for (let k = 1; k < cl.length; k++) if (cl[k][0] >= u) { a = cl[k - 1]; b = cl[k]; break; }
+      const t = b[0] > a[0] ? Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0]))) : 0;
+      return (a[1] + (b[1] - a[1]) * t) * o.H;
+    };
+    const jag = (o, gain) => { /* offsets of one strike, column by column: sharp kinks, nothing where the bolt leaves the head */
+      const p = o.p, W = o.W, S = o.S, n = Math.ceil(W / S), out = new Float32Array(n), r = o.rnd, amp = p.amp * W * gain;
+      const side = (from, to) => {
+        const len = Math.abs(to - from), dir = to > from ? 1 : -1;
+        if (len < 4 || !amp) return;
+        const k1 = Math.max(3, len * (.15 + .1 * r())), k2 = Math.max(2, len * (.085 + .05 * r())), tilt = (r() * 2 - 1) * .9, K1 = [0], K2 = [0];
+        for (let j = Math.ceil(len / k1) + 2; j > 0; j--) K1.push(r() * 2 - 1);
+        for (let j = Math.ceil(len / k2) + 2; j > 0; j--) K2.push(r() * 2 - 1);
+        for (let dd = 0; dd <= len; dd++) {
+          const j1 = dd / k1 | 0, j2 = dd / k2 | 0, u = dd / len, e = Math.min(1, u / .2);
+          const v = K1[j1] + (K1[j1 + 1] - K1[j1]) * (dd / k1 - j1) + .24 * (K2[j2] + (K2[j2 + 1] - K2[j2]) * (dd / k2 - j2)) + tilt * u;
+          const i = from + dir * dd;
+          if (i >= 0 && i < n) out[i] = v * e * e * (3 - 2 * e) * amp;
+        }
+      };
+      side(Math.floor(p.pl * W / S), 0);
+      side(Math.ceil(p.pr * W / S), n - 1);
+      return out;
+    };
+    const strike = (o, t, held, gain) => {
+      const p = o.p, W = o.W, H = o.H, S = o.S, pad = o.pad, r = o.rnd;
+      let c = o.pool.find(c => !o.st.some(s => s.c === c));
+      if (!c) c = o.st.shift().c; /* all in use: the oldest gives way */
+      const g = c.getContext('2d'), off = jag(o, gain), n = off.length, iL = Math.floor(p.pl * W / S), iR = Math.ceil(p.pr * W / S);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0; g.clearRect(0, 0, o.CW, o.CH);
+      for (let i = 0; i < n; i++) {
+        if (i > iL && i < iR) { i = iR - 1; continue; } /* between the ends the bolt lies on the face and belongs to the picture */
+        g.drawImage(o.buf, i * S, 0, S, H, pad + i * S, pad + off[i], S, H);
+      }
+      if (gain && !held && r() < p.fk) { /* a small fork from the core, pointing away from the head */
+        const k = r() < .5 ? -1 : 1, pin = (k < 0 ? p.pl : p.pr) * W, far = (k < 0 ? p.cl[0][0] : p.cl[p.cl.length - 1][0]) * W; /* the drawn core ends at 'far' */
+        const x0 = pin + (far - pin) * (.25 + .5 * r());
+        const y0 = core(o, x0 / W) + off[Math.max(0, Math.min(n - 1, x0 / S | 0))];
+        const ang = (k < 0 ? Math.PI : 0) + (r() < .5 ? -1 : 1) * (.4 + .6 * r()), L = W * (.05 + .08 * r());
+        let pts = [[x0, y0], [x0 + Math.cos(ang) * L, y0 + Math.sin(ang) * L]];
+        for (let it = 0; it < 3; it++) {
+          const q = [pts[0]];
+          for (let j = 1; j < pts.length; j++) { const a = pts[j - 1], b = pts[j], w = (r() - .5) * .78; q.push([(a[0] + b[0]) / 2 - (b[1] - a[1]) * w, (a[1] + b[1]) / 2 + (b[0] - a[0]) * w], b); }
+          pts = q;
+        }
+        const q = W / 260, line = (w, col, blur, upto) => {
+          g.beginPath(); g.moveTo(pad + pts[0][0], pad + pts[0][1]);
+          for (let j = 1; j <= upto; j++) g.lineTo(pad + pts[j][0], pad + pts[j][1]);
+          g.lineWidth = Math.max(.6, w * q); g.strokeStyle = col; g.shadowBlur = blur * q; g.stroke();
+        };
+        g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; g.shadowColor = p.gc;
+        line(2.2, p.gl, 8, pts.length - 1); line(3.2, p.gl, 7, pts.length >> 1); line(.9, p.gw, 3, (pts.length * .5) | 0); /* glow to the end, bright core only at the root */
+        g.shadowBlur = 0; g.globalCompositeOperation = 'source-over';
+      }
+      o.st.push({ c, t0: t, peak: held ? 1 : .8 + .2 * r(), held, rel: -1 });
+    };
+    const glow = (s, t) => { /* how bright a strike is at time t: up fast, away slower; a held one stays until the next burst */
+      const a = t - s.t0;
+      if (a < 0) return 0;
+      let e = a < .035 ? s.peak * a / .035 : s.held ? .9 + (s.peak - .9) * Math.exp(-(a - .035) / .09) : s.peak * Math.exp(-(a - .035) / .1);
+      if (s.rel >= 0 && t > s.rel) e *= Math.exp(-(t - s.rel) / .12);
+      return e;
+    };
+    const boltDraw = (o, dt) => {
+      const r = o.rnd, ctx = o.ctx;
+      if (o.clock < 0) { o.clock = 0; strike(o, -1, true, 0); o.next = .25 + .5 * r(); } /* it starts as drawn */
+      const t = o.clock += dt;
+      while (t >= o.next) {
+        const more = r() < .55; /* another strike right after this one, or a rest */
+        o.st.forEach(s => { if (s.held && s.rel < 0) s.rel = o.next; });
+        strike(o, o.next, !more, 1);
+        o.next += more ? .06 + .07 * r() : .45 + .8 * r();
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, o.CW, o.CH);
+      o.st = o.st.filter(s => (s.e = glow(s, t)) > .015 || t - s.t0 < .05);
+      o.shim = o.shim * .8 + (r() - .5) * .05; /* a faint shimmer while it rests */
+      let sum = 0, first = true;
+      for (const s of o.st) {
+        const a = Math.max(0, Math.min(1, s.e + (s.held && s.rel < 0 ? o.shim : 0)));
+        ctx.globalAlpha = a; ctx.globalCompositeOperation = first ? 'source-over' : 'lighter';
+        ctx.drawImage(s.c, 0, 0);
+        first = false; sum += a;
+      }
+      ctx.globalAlpha = 1;
+      if (o.zg) { const z = Math.max(.04, Math.min(.5, .08 + (sum - .9) * .5)); if (Math.abs(z - (o.zo || 0)) > .012) { o.zo = z; o.zg.style.opacity = z.toFixed(3); } }
+    };
+
+    /* ---- hair ---- */
+    const swayFit = o => {
+      const p = o.p, W = o.W, S = o.dpr >= 1.5 ? 2 : 1, n = Math.ceil(W / S), F = new Float32Array(n), U = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const u = Math.max(0, ((i * S + S / 2) / W - p.pr) / (1 - p.pr)); U[i] = u; F[i] = Math.pow(u, p.e); }
+      o.S = S; o.F = F; o.U = U; o.sw = 0; o.va = 0;
+      if (o.clock < 0) o.clock = 0;
+    };
+    const swayDraw = (o, dt) => {
+      const p = o.p, ctx = o.ctx, W = o.W, H = o.H, pad = o.pad, S = o.S, F = o.F, U = o.U, n = F.length, t = o.clock += dt, R = Math.PI / 180;
+      const want = Math.max(-1, Math.min(1, sv * p.sk)) * p.sa, h = Math.min(.05, dt);
+      o.va += ((want - o.sw) * 60 - o.va * 11) * h; o.sw += o.va * h; /* a damped spring: it lags, swings back and settles */
+      const gust = .68 + .32 * Math.sin(t * TAU / 9.7 + o.ph), cx = p.cx * W;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, o.CW, o.CH);
+      ctx.save();
+      ctx.beginPath();
+      for (let k = 0; k < p.clip.length; k++) { const x = pad + p.clip[k][0] * W, y = pad + p.clip[k][1] * H; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.closePath(); ctx.clip(); /* the hair never draws over the body */
+      for (let i = 0; i < n; i++) {
+        const f = F[i], sx = i * S;
+        if (!f) { /* next to the head nothing moves: one piece */
+          let j = i;
+          while (j < n && !F[j]) j++;
+          ctx.drawImage(o.buf, sx, 0, Math.min(W, j * S) - sx, H, pad + sx, pad, Math.min(W, j * S) - sx, H);
+          i = j - 1;
+          continue;
+        }
+        /* the hair turns a little around the point where it leaves the head: every column rises or falls by its share of that
+           turn, more towards the ends and a moment later there, so the whole mass bends like a soft rod and never ripples */
+        const u = U[i], a = (p.a[0] * Math.sin(TAU * (t / p.T[0] - p.lag * u) + o.ph) + p.a[1] * Math.sin(TAU * (t / p.T[1] - p.lag * 1.5 * u) + o.ph * 2.3)) * gust * f
+          + p.a[2] * Math.sin(TAU * (t / p.T[2] - .8 * u) + o.ph * .7) * f * f * f + o.sw * f, sw = Math.min(S, W - sx);
+        ctx.drawImage(o.buf, sx, 0, sw, H, pad + sx, pad + a * R * (sx + sw / 2 - cx), sw, H);
+      }
+      ctx.restore();
+    };
+
+    const fit = o => { /* a copy of the layer at the size it has on screen, and a canvas with room around it */
       const r = o.el.getBoundingClientRect();
       if (r.width < 2 || !o.img.complete || !o.img.naturalWidth) return false;
-      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr), p = o.p;
-      const pad = Math.ceil((p.amp * o.tot + (p.par || 0)) * W) + 2, S = dpr >= 1.5 ? 2 : 1;
-      o.W = W; o.H = H; o.pad = pad; o.S = S;
-      o.cv.width = W; o.cv.height = H + 2 * pad;
-      o.cv.style.top = (-pad / H * 100) + '%'; o.cv.style.height = ((H + 2 * pad) / H * 100) + '%';
+      const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr), pad = Math.ceil(W * o.p.pad) + 2;
+      o.W = W; o.H = H; o.pad = pad; o.dpr = dpr; o.CW = W + 2 * pad; o.CH = H + 2 * pad;
+      o.cv.width = o.CW; o.cv.height = o.CH;
+      const cs = o.cv.style;
+      cs.left = (-pad / W * 100) + '%'; cs.top = (-pad / H * 100) + '%'; cs.width = (o.CW / W * 100) + '%'; cs.height = (o.CH / H * 100) + '%';
       const buf = o.buf || (o.buf = d.createElement('canvas'));
       buf.width = W; buf.height = H;
       const bx = buf.getContext('2d');
       bx.imageSmoothingQuality = 'high';
       bx.drawImage(o.img, 0, 0, W, H);
-      const n = Math.ceil(W / S), A = new Float32Array(n), D = new Float32Array(n), e = p.e || 1;
-      for (let i = 0; i < n; i++) {
-        const u = (i * S + S / 2) / W;
-        let t = 0, dist = 0;
-        if (u < p.pl) { dist = p.pl - u; t = dist / p.pl; } else if (u > p.pr) { dist = u - p.pr; t = dist / (1 - p.pr); }
-        t = Math.pow(Math.min(1, t), e);
-        A[i] = t * t * (3 - 2 * t); D[i] = dist;
-      }
-      o.A = A; o.D = D;
+      (o.p.k === 'bolt' ? boltFit : swayFit)(o);
       return true;
     };
-    const draw = (o, t) => {
-      const ctx = o.ctx, W = o.W, H = o.H, pad = o.pad, S = o.S, A = o.A, D = o.D, buf = o.buf, w = o.p.w, n = A.length;
-      const amp = o.p.amp * W, drift = o.p.par ? -o.p.par * W * ((o.px && o.px.__c) || 0) : 0;
-      ctx.clearRect(0, 0, W, H + 2 * pad);
-      let i = 0;
-      while (i < n) {
-        if (A[i] === 0) { /* the still part in one piece */
-          let j = i;
-          while (j < n && A[j] === 0) j++;
-          ctx.drawImage(buf, i * S, 0, (j - i) * S, H, i * S, pad, (j - i) * S, H);
-          i = j;
-          continue;
-        }
-        let dy = 0;
-        for (let k = 0; k < w.length; k++) dy += w[k][2] * Math.sin(6.28318 * (D[i] / w[k][0] - t / w[k][1]) + w[k][3]);
-        ctx.drawImage(buf, i * S, 0, S, H, i * S, pad + (dy * amp + drift) * A[i], S, H);
-        i++;
-      }
+    const paint = (o, dt) => {
+      if (!o.W && !fit(o)) return;
+      (o.p.k === 'bolt' ? boltDraw : swayDraw)(o, dt);
       if (!o.on) { o.on = 1; o.el.classList.add('on'); } /* from now on the canvas shows the layer, the picture under it is hidden */
     };
     const step = ts => {
       raf = 0;
-      if (!live.size) return;
-      if (ts - last >= 15) { /* at most about 60 frames a second */
-        last = ts;
-        live.forEach(o => { if (o.W || fit(o)) draw(o, ts / 1000 + o.ph); });
+      if (!live.size) { lastT = 0; return; }
+      if (!lastT) { lastT = ts - 16; sy = scrollY; }
+      const dt = Math.min(.05, (ts - lastT) / 1000);
+      lastT = ts;
+      if (dt > 0) {
+        const y = scrollY;
+        sv += ((y - sy) / (dt * 1000) - sv) * Math.min(1, dt / .09); sy = y;
+        live.forEach(o => paint(o, dt));
       }
       raf = requestAnimationFrame(step);
     };
@@ -159,7 +276,8 @@
       const ro = new ResizeObserver(es => es.forEach(e => { const o = items.get(e.target); if (o) o.W = 0; }));
       items.forEach(o => ro.observe(o.el));
     } else addEventListener('resize', () => items.forEach(o => { o.W = 0; }), { passive: true });
-    window.__wv = { items, live, fit, draw }; /* for checks */
+    /* for checks: the state a layer has after T seconds, always the same for the same T */
+    window.__wv = { items, live, sim: (o, T, speed) => { o.W = 0; o.clock = -1; sv = speed || 0; if (!fit(o)) return false; for (let t = 0; t < T; t += 1 / 60) paint(o, 1 / 60); return true; } };
   }
 
   /* progress line and the small top bar */
