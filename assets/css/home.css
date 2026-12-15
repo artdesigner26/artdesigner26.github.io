@@ -50,7 +50,8 @@ html:not(.js) .top-view{visibility:hidden}
 
 /* ---------- hero: the name as a wordmark ---------- */
 .hero{padding:calc(var(--top) + clamp(6px,1.6vw,26px)) var(--pad) 0}
-.wm{font-weight:400;font-size:var(--wm,13.6vw);line-height:.84;white-space:nowrap;margin-left:-.035em;overflow:visible}
+.wm{font-weight:400;font-size:var(--wm,18.4vw);line-height:.84;white-space:nowrap;margin-left:-.035em;overflow:visible}
+.wm .wm-b{margin-left:.03em} /* the short mark AM.DSGN: the serif part follows the dot closely */
 .wm-i{display:inline-block;vertical-align:top}
 .wm-a{font-family:var(--sans);font-weight:500;letter-spacing:-.055em}
 .wm-b{font-family:var(--serif);font-weight:400;letter-spacing:-.025em;margin-left:.12em}
@@ -232,9 +233,6 @@ html.lock,html.lock body{overflow:hidden}
   .top-view{gap:16px}
   .top-nav .tg{display:none}
   .hero{padding-top:calc(var(--top) + 8px)}
-  .wm{line-height:.86;font-size:var(--wm,30vw)}
-  .wm-a,.wm-b{display:block;margin-left:0}
-  .wm-b{margin-top:.02em}
   .wm-s{display:none}
   .deck{margin-top:22px;row-gap:12px}
   .deck-t{font-size:clamp(19px,5.4vw,26px)}
@@ -243,7 +241,8 @@ html.lock,html.lock body{overflow:hidden}
   .info-col,.info-col:first-of-type{grid-column:1/-1}
   .cta{padding-top:64px}
   .cta-a{white-space:normal;font-size:var(--wm2,30vw)}
-  .cta-a .wm-a,.cta-a .wm-b{display:block}
+  .cta-a .wm-a,.cta-a .wm-b{display:block;margin-left:0}
+  .cta-a .wm-b{margin-top:.02em}
   .cta-ar{display:none}
   .bar{display:flex;justify-content:space-between;gap:12px}
   .bar-st{display:none}
