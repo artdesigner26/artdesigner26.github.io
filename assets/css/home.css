@@ -58,6 +58,7 @@
 .hcontact{position:relative;padding:clamp(44px,6vw,92px) 0 clamp(70px,9vw,132px);border-top:1px solid rgba(255,255,255,.07)}
 .home .m-over{margin-left:0;margin-right:0}
 .home .m-chips{margin-bottom:26px}
+@media (min-width:900px){.hf-art .deco:has(img[src*="cover-game-cover-starburst"]){display:none}} /* in the two-column card this cover would be cut straight by the left edge of the picture */
 @media (max-width:1099px){.wk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:899px){
   .hf-card{grid-template-columns:1fr}
