@@ -213,11 +213,12 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 .m-comp figcaption{margin-top:12px;font-size:13px;color:var(--muted)}
 .m-stats{display:grid;grid-template-columns:1fr;column-gap:32px;margin-top:30px;margin-bottom:0}
 .m-stats li{display:flex;align-items:center;gap:18px;padding:13px 0;border-top:1px solid var(--line)} /* the caption stands next to its number: no empty half of the screen */
+.m-stats li:first-child{border-top:0} /* no line above the first row (his word, 2026-12-15) */
 .m-stats li:last-child{border-bottom:1px solid var(--line)}
 .m-stats b{flex:none;min-width:1.36em;font:italic 700 60px/.9 var(--fd)}
 .m-stats li:first-child b{color:var(--lime)}
 .m-stats span{display:block;font-size:16px;line-height:1.35;color:var(--text2)}
-@media (min-width:560px){.m-stats{grid-template-columns:1fr 1fr}.m-stats li:nth-last-child(2){border-bottom:1px solid var(--line)}}
+@media (min-width:560px){.m-stats{grid-template-columns:1fr 1fr}.m-stats li:nth-child(2){border-top:0}.m-stats li:nth-last-child(2){border-bottom:1px solid var(--line)}}
 /* next + contact */
 .m-tests{display:grid;gap:10px;margin-top:6px;margin-bottom:0}
 .m-test{display:flex;gap:16px;align-items:center;background:rgba(22,25,34,.9);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
