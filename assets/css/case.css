@@ -37,16 +37,32 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 .js .rv{opacity:0;translate:0 calc(26*var(--u,1px));transition:opacity .7s cubic-bezier(.2,.7,.2,1),translate .95s cubic-bezier(.2,.7,.2,1),scale .95s cubic-bezier(.2,.7,.2,1)}
 .js .shot.rv{translate:0 calc(64*var(--u,1px))}
 .js .deco.rv,.js .char.rv{translate:0 calc(46*var(--u,1px));scale:.93}
+.js .rv.et{translate:0 calc(-34*var(--u,1px));scale:1} /* cut by the top edge of its section: it comes in from above, so the cut never shows */
+.js .shot.rv.pre{translate:0 0}
 .js .pin-r.rv,.js .pin-d.rv,.js .pin-n.rv{translate:0 0;scale:.2;transition-duration:.45s,.5s,.5s;transition-timing-function:ease,cubic-bezier(.3,1.6,.5,1),cubic-bezier(.3,1.6,.5,1)}
 .js .onum.rv{translate:calc(60*var(--u,1px)) 0;transition-duration:1.2s,1.4s,1.4s}
 .js .rv.in{opacity:1;translate:0 0;scale:1}
 .px{will-change:transform;transform:translate3d(0,var(--py,0px),0)}
-/* one tiny extra layer: the lightning at the hero's eyes sways and breathes slowly. Without motion the art stays as drawn. */
+/* A picture that goes on below its box: the box cuts it along the design's line (the top of a browser or a phone),
+   so the cut stays where the design has it while the picture moves a little on scroll. */
+.cut{clip-path:inset(-100vh -100vw 0 -100vw)}
+.fill{position:absolute;inset:0}
+.cut .px>picture,.cut .px>picture>img,.cut .px>img{height:auto}
+/* Moving layers. The free ends of the lightning and the girls' hair are cut out as their own layers and lie exactly
+   where they were drawn; case.js then shifts their columns with a slow wave. Without motion the art stays as drawn. */
 .px{position:relative}
-.zap{position:absolute;display:none;pointer-events:none}
-.js .zap{display:block;mix-blend-mode:screen;transform-origin:50% 55%;animation:zapo 3.4s ease-in-out infinite alternate,zaps 5.3s ease-in-out infinite alternate}
-@keyframes zapo{from{opacity:.5}to{opacity:.82}}
-@keyframes zaps{from{transform:scaleX(1)}to{transform:scaleX(1.03)}}
+.zap,.wv.hair{position:absolute;pointer-events:none}
+.zap>.wv{position:absolute;inset:0}
+.zap picture,.wv picture{display:block;width:100%;height:100%}
+.zap img,.wv img{display:block;width:100%;height:100%}
+.zap>picture,.zap>img{position:absolute;inset:0}
+.zg{mix-blend-mode:screen;opacity:0}
+.js .zg{animation:zapg 2.9s ease-in-out infinite alternate}
+.js .zap>.wv{animation:zapo 2.1s ease-in-out infinite alternate}
+@keyframes zapg{from{opacity:.05}to{opacity:.45}}
+@keyframes zapo{from{opacity:.86}to{opacity:1}}
+.wv canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.wv.on img{visibility:hidden}
 @keyframes pulse{0%{transform:scale(.66);opacity:1}75%,100%{transform:scale(1.32);opacity:0}}
 .pin-r.in{animation:pulse 2.6s ease-out 1s infinite}
 .pin-d,.co-d,.pin-n{transition:scale .25s cubic-bezier(.3,1.6,.5,1),filter .25s}
@@ -139,6 +155,9 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 .m-wallet,.m-mobile{overflow:visible}
 .m-wallet>.m-band{margin-top:-104px;position:relative;z-index:2}
 .m-mobile>.m-band{margin-top:-96px;position:relative;z-index:2}
+/* here nothing stands in front of the two girls, so the band lets them fade out instead of ending in a hard cut */
+.m-wallet>.m-band .rg,.m-mobile>.m-band .rg{-webkit-mask-image:linear-gradient(#000 0,#000 76%,transparent 99%);mask-image:linear-gradient(#000 0,#000 76%,transparent 99%)}
+.mf.m-system{padding-bottom:40px}
 .m-shot,.m-sub,.m-phonefig,.m-comp{margin-left:auto;margin-right:auto}
 .m-shot{margin-top:8px;margin-bottom:0}
 .m-frame{position:relative;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 34px rgba(89,58,161,.35);cursor:zoom-in}
@@ -206,6 +225,7 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 .m-disc{margin-top:16px}
 @media (min-width:700px){
   .mf{--pad:40px;padding-top:76px;padding-bottom:88px}
+  .mf.m-system{padding-bottom:56px}
   .mf>.m-band{margin-top:-76px}
   .m-intro{font-size:17px}
   .mf>.m-hero{max-width:760px;margin-left:auto;margin-right:auto}
@@ -232,7 +252,7 @@ main{position:relative;container-type:inline-size;max-width:2200px;margin:0 auto
 @media (prefers-reduced-motion:reduce){
   .js .rv{opacity:1!important;translate:none!important;scale:none!important;transition:none!important}
   .deco.in img,.pin-r.in{animation:none!important}
-  .js .zap{display:none!important}
+  .js .zg,.js .zap>.wv{animation:none!important}
   .px{transform:none!important}
   html{scroll-behavior:auto}
 }
