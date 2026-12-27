@@ -88,28 +88,28 @@ html:not(.js) .top-view{visibility:hidden}
 
 /* desktop: twelve columns; screens take three, banner and post sets take two; rows start at different columns */
 @media (min-width:1000px){
-  .t1{grid-column:1/span 3}   .t2{grid-column:5/span 3}   .t3{grid-column:10/span 2}
-  .t4{grid-column:2/span 3}   .t5{grid-column:6/span 2}   .t6{grid-column:9/span 3}
-  .t7{grid-column:1/span 3}   .t8{grid-column:6/span 3}   .t9{grid-column:10/span 3}
-  .t10{grid-column:2/span 3}  .t11{grid-column:5/span 3}  .t12{grid-column:10/span 2}
-  .t13{grid-column:1/span 3}  .t14{grid-column:5/span 2}  .t15{grid-column:8/span 3}
-  .t16{grid-column:1/span 2}  .t17{grid-column:4/span 3}  .t18{grid-column:7/span 3}  .t19{grid-column:10/span 3}
+  .t1{grid-column:1/span 3}   .t2{grid-column:5/span 3}   .t3{grid-column:10/span 3}
+  .t4{grid-column:1/span 2}   .t5{grid-column:4/span 3}   .t6{grid-column:8/span 2}   .t7{grid-column:10/span 3}
+  .t8{grid-column:2/span 3}   .t9{grid-column:6/span 3}   .t10{grid-column:10/span 3}
+  .t11{grid-column:1/span 3}  .t12{grid-column:5/span 3}  .t13{grid-column:10/span 2}
+  .t14{grid-column:2/span 3}  .t15{grid-column:6/span 2}  .t16{grid-column:9/span 3}
+  .t17{grid-column:1/span 2}  .t18{grid-column:4/span 3}  .t19{grid-column:7/span 3}  .t20{grid-column:10/span 3}
 }
 /* small laptops: the same rows, but every square takes three columns, so no caption runs short of room */
 @media (min-width:1000px) and (max-width:1179.98px){
-  .t3{grid-column:10/span 3}  .t5{grid-column:6/span 3}  .t12{grid-column:10/span 3}  .t14{grid-column:5/span 3}  .t16{grid-column:1/span 3}
+  .t4{grid-column:1/span 3}  .t6{grid-column:7/span 3}  .t13{grid-column:10/span 3}  .t15{grid-column:6/span 3}  .t17{grid-column:1/span 3}
 }
-/* tablets and wide phones: rows of three; every third row holds two squares set half a step in, so no square is left alone */
+/* tablets and wide phones: rows of three; the third row holds two squares set half a step in, so no square is left alone (20 = 3+3+2+3+3+3+3) */
 @media (min-width:600px) and (max-width:999.98px){
   .grid{grid-template-columns:repeat(6,minmax(0,1fr));column-gap:clamp(14px,2.4vw,24px);row-gap:clamp(44px,6vw,64px)}
   .tile{grid-column:span 2}
-  .t7,.t15{grid-column:2/span 2}
-  .t8,.t16{grid-column:4/span 2}
+  .t7{grid-column:2/span 2}
+  .t8{grid-column:4/span 2}
 }
-/* phones: the lead case across, then pairs */
+/* phones: the two lead cases across, then pairs (20 = 1+1+18) */
 @media (max-width:599.98px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:34px}
-  .tile:first-child{grid-column:1/-1}
+  .tile:first-child,.tile:nth-child(2){grid-column:1/-1}
 }
 /* narrow phones: the number steps aside, the name and the type get the whole width of the square */
 @media (max-width:479.98px){
