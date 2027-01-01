@@ -274,6 +274,17 @@
     function msync() { html.classList[paused ? 'add' : 'remove']('still'); pps.forEach(function (b) { b.setAttribute('data-p', paused ? '1' : '0'); b.setAttribute('aria-label', paused ? 'Play motion' : 'Pause motion'); }); }
     pps.forEach(function (b) { b.addEventListener('click', function () { paused = !paused; demos.forEach(function (d) { d.forced = false; if (paused) d.stop(); d.update(); }); msync(); }); });
     msync();
+    // hero: the screens lean a little after a fine pointer
+    var sc3 = doc.querySelector('.sc3'), intro = doc.querySelector('.intro');
+    if (sc3 && intro && !RM && window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      var raf = 0, mx = 0, my = 0;
+      intro.addEventListener('pointermove', function (e) {
+        var r = intro.getBoundingClientRect();
+        mx = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); my = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1);
+        if (!raf) raf = requestAnimationFrame(function () { raf = 0; sc3.style.setProperty('--mx', mx.toFixed(3)); sc3.style.setProperty('--my', my.toFixed(3)); });
+      });
+      intro.addEventListener('pointerleave', function () { sc3.style.setProperty('--mx', '0'); sc3.style.setProperty('--my', '0'); });
+    }
     window.__sawn = demos;
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
