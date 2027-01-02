@@ -86,28 +86,31 @@ html:not(.js) .top-view{visibility:hidden}
 .js .fd{opacity:0;translate:0 12px;transition:opacity .7s,translate .7s cubic-bezier(.2,.7,.2,1)}
 .js .fd.in{opacity:1;translate:0 0}
 
-/* desktop: twelve columns; a square takes three of them, the one banner set takes two; six rows of three that start at different columns (18 works) */
+/* desktop: twelve columns; a square takes three of them, the one banner set takes two. 19 works (2027-01-02): rows of 3, 2, 3, 3, 2, 3, 3
+   that start at different columns, so no square is left alone; the second row is the two newest cases, KVIT and the banners */
 @media (min-width:1000px){
   .t1{grid-column:1/span 3}   .t2{grid-column:5/span 3}   .t3{grid-column:10/span 3}
-  .t4{grid-column:2/span 3}   .t5{grid-column:6/span 3}   .t6{grid-column:10/span 3}
-  .t7{grid-column:1/span 3}   .t8{grid-column:5/span 3}   .t9{grid-column:9/span 3}
-  .t10{grid-column:1/span 3}  .t11{grid-column:6/span 3}  .t12{grid-column:10/span 3}
-  .t13{grid-column:2/span 3}  .t14{grid-column:6/span 3}  .t15{grid-column:10/span 2}
-  .t16{grid-column:1/span 3}  .t17{grid-column:5/span 3}  .t18{grid-column:10/span 3}
+  .t4{grid-column:3/span 3}   .t5{grid-column:8/span 3}
+  .t6{grid-column:1/span 3}   .t7{grid-column:5/span 3}   .t8{grid-column:9/span 3}
+  .t9{grid-column:1/span 3}   .t10{grid-column:6/span 3}  .t11{grid-column:10/span 3}
+  .t12{grid-column:4/span 3}  .t13{grid-column:9/span 3}
+  .t14{grid-column:2/span 3}  .t15{grid-column:6/span 3}  .t16{grid-column:10/span 2}
+  .t17{grid-column:1/span 3}  .t18{grid-column:5/span 3}  .t19{grid-column:10/span 3}
 }
 /* small laptops: the same rows, but every square takes three columns, so no caption runs short of room */
 @media (min-width:1000px) and (max-width:1179.98px){
-  .t15{grid-column:10/span 3}
+  .t16{grid-column:10/span 3}
 }
-/* tablets and wide phones: rows of three (18 = 6 rows, no square is left alone) */
+/* tablets and wide phones: the first four are halves, the rest go in rows of three (19 = 2+2+15, no square is left alone) */
 @media (min-width:600px) and (max-width:999.98px){
   .grid{grid-template-columns:repeat(6,minmax(0,1fr));column-gap:clamp(14px,2.4vw,24px);row-gap:clamp(44px,6vw,64px)}
   .tile{grid-column:span 2}
+  .tile:nth-child(-n+4){grid-column:span 3}
 }
-/* phones: the four lead cases across, then pairs (18 = 1+1+1+1+14) */
+/* phones: the five case pages across, then pairs (19 = 5+14) */
 @media (max-width:599.98px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:34px}
-  .tile:nth-child(-n+4){grid-column:1/-1}
+  .tile:nth-child(-n+5){grid-column:1/-1}
 }
 /* narrow phones: the number steps aside, the name and the type get the whole width of the square */
 @media (max-width:479.98px){
